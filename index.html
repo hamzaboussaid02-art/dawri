@@ -74,8 +74,9 @@ function cliPage(){page(head()+inp('q','يوزر مقدم الخدمة')+'<div i
   $('found').innerHTML=`<div class="box">${pic(found.photo)} <b>${esc(found.name)}</b><br>${esc(found.service)}<br>في الانتظار: ${found.waiting}${found.open?'':'<br>الحجز متوقف'}</div>`;
   if(found.open)$('found').append(btn('احجز عنده',async()=>{await rpc('book',{p:found.id});await mine()}))}));
  every(mine)}
+const recovery=location.hash.includes('type=recovery');
+function newPass(){page(inp('n','كلمة سر جديدة (8 على الأقل)','password'),btn('حفظ',async()=>{if($('n').value.length<8)throw Error('كلمة السر قصيرة');ok(await db.auth.updateUser({password:$('n').value}));await enter()}))}
 try{db=supabase.createClient(URL_,KEY);
- db.auth.onAuthStateChange(ev=>{if(ev=='PASSWORD_RECOVERY')setTimeout(()=>page(inp('n','كلمة سر جديدة','password'),btn('حفظ',async()=>{ok(await db.auth.updateUser({password:$('n').value}));await enter()})),500)});
- db.auth.getSession().then(r=>r.data.session?enter():home()).catch(e=>say(e.message))}
+ db.auth.getSession().then(r=>!r.data.session?home():recovery?newPass():enter()).catch(e=>say(e.message))}
 catch(e){home();say('أكمل الإعداد: ضع رابط ومفتاح Supabase')}
 </script></body></html>
