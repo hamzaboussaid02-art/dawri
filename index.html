@@ -1,0 +1,81 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>دوري Dawri</title><style>
+:root{--bg:#eef4f3;--card:#fff;--ink:#12302e;--a:#0f766e;--on:#fff;--l:#c5d8d5;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1c1b;--card:#162a28;--ink:#e6f2f0;--a:#3cc4b4;--on:#072321;--l:#2d4845;color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
+main{max-width:440px;margin:auto;padding:20px 16px}h1{text-align:center;font-size:2.6rem;margin:10px 0}
+input,button{box-sizing:border-box;width:100%;font:inherit;padding:11px;margin-top:8px;border-radius:10px;border:1px solid var(--l);background:var(--card);color:var(--ink)}
+button{background:var(--a);color:var(--on);border:0;font-weight:700}button.s{background:var(--card);color:var(--ink);border:1px solid var(--l)}
+.box{background:var(--card);border-radius:12px;padding:12px;margin-top:10px}img{width:64px;height:64px;border-radius:50%}a{color:var(--a);margin-inline-end:12px}
+#msg{position:sticky;top:0;font-weight:700;color:var(--a);background:var(--bg)}
+</style></head><body><main><h1>دوري Dawri</h1><div id="msg" role="status"></div><div id="v"></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js"></script>
+<script>
+// ===== عدّل هنا فقط =====
+const URL_='https://glvcjeaismjiiszgttzl.supabase.co', KEY='sb_publishable_FtmSbmUa_cvARKKrPiA3_g_z5Eb_5yx';
+const CONTACT={'واتساب':'https://wa.me/213556563265','اتصال':'tel:+213783834094','بريد':'mailto:hamzaboussaid02@gmail.com','أنستغرام':'https://www.instagram.com/hamza_bs5'};
+// ========================
+const $=i=>document.getElementById(i), val=i=>$(i).value.trim();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const say=t=>$('msg').textContent=t||'';
+let db,me,role,code,photo=null,timer,found,ac,seen={};
+const btn=(t,f,c='')=>{const b=document.createElement('button');b.textContent=t;b.className=c;b.onclick=async()=>{b.disabled=true;say('');try{ac=ac||new AudioContext();ac.resume();await f()}catch(e){say(e.message)}b.disabled=false};return b};
+const page=(html,...bs)=>{clearInterval(timer);say('');$('v').innerHTML=html;$('v').append(...bs)};
+const inp=(id,p,t='text')=>`<input id="${id}" type="${t}" placeholder="${p}" aria-label="${p}">`;
+const rpc=async(f,a)=>{const{data,error}=await db.rpc(f,a);if(error)throw error;return data};
+const ok=r=>{if(r.error)throw r.error;return r.data};
+const pic=s=>s?`<img src="${esc(s)}" alt="">`:'';
+function home(){page(`<div id="c" class="box">للتواصل مع المطور:<br>${Object.entries(CONTACT).map(([k,u])=>`<a href="${u}">${k}</a>`).join('')}</div>`);
+ $('v').prepend(btn('مقدم الخدمة',()=>{role='pro';codePage()}),btn('المستفيد من الخدمة',()=>{role='cli';choose()}))}
+function codePage(){page('<p>الرجاء إدخال الكود الذي أعطاك إياه مطور التطبيق</p>'+inp('k','الكود'),
+ btn('تحقق',async()=>{if(!await rpc('check_code',{c:val('k')}))throw Error('الكود خاطئ أو مستعمل');code=val('k');signup()}),
+ btn('لدي حساب',login,'s'),btn('رجوع',home,'s'))}
+function choose(){page('',btn('لدي حساب',login),btn('حساب جديد',signup),btn('رجوع',home,'s'))}
+function login(){page(inp('e','الإيميل','email')+inp('w','كلمة السر','password'),
+ btn('دخول',async()=>{ok(await db.auth.signInWithPassword({email:val('e'),password:$('w').value}));await enter()}),
+ btn('نسيت كلمة السر',async()=>{ok(await db.auth.resetPasswordForEmail(val('e'),{redirectTo:location.href.split('#')[0]}));say('راجع بريدك')},'s'),btn('رجوع',home,'s'))}
+function upload(){const f=document.createElement('input');f.type='file';f.accept='image/*';f.setAttribute('aria-label','صورة الملف الشخصي');
+ f.onchange=async()=>{const i=await createImageBitmap(f.files[0]),c=document.createElement('canvas'),m=Math.min(i.width,i.height);c.width=c.height=160;c.getContext('2d').drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,160,160);photo=c.toDataURL('image/jpeg',.7);say('تم اختيار الصورة')};return f}
+function signup(){photo=null;page(inp('first','الاسم')+inp('last','اللقب')+(role=='pro'?inp('service','نوع الخدمة'):inp('place','المكان'))+inp('phone','رقم الهاتف','tel')+'<p>صورة (اختيارية)</p>',upload(),
+ btn('التالي',()=>{const p={role,first:val('first'),last:val('last'),phone:val('phone'),service:$('service')&&val('service'),place:$('place')&&val('place')};
+  if(!p.first||!p.last||!p.phone)throw Error('املأ كل الخانات');account(p)}),btn('رجوع',home,'s'))}
+function account(p){page(inp('e','الإيميل','email')+inp('w','كلمة السر (8 على الأقل)','password')+(p.role=='pro'?inp('u','اليوزر (حروف لاتينية)'):'')+'<div id="sg"></div>',
+ btn('OK',async()=>{
+  if($('w').value.length<8)throw Error('كلمة السر قصيرة');
+  if($('u')){const u=val('u').toLowerCase(),free=await rpc('free_names',{b:u});
+   if(free[0]!==u){$('sg').replaceChildren(...free.map(n=>btn(n,()=>{$('u').value=n},'s')));throw Error('اليوزر غير متاح، اختر من المقترحات')}p.username=u}
+  if(!(await db.auth.getSession()).data.session)ok(await db.auth.signUp({email:val('e'),password:$('w').value}));
+  await rpc('save_profile',{p:{...p,photo},c:code||''});await enter()}),btn('رجوع',home,'s'))}
+async function enter(){me=await rpc('me');if(!me){await db.auth.signOut();return home()}me.role=='pro'?proPage():cliPage()}
+const out=()=>btn('خروج',async()=>{await db.auth.signOut();seen={};home()},'s');
+const head=()=>`<div class="box">${pic(me.photo)} <b>${esc(me.first+' '+me.last)}</b>${me.username?' @'+esc(me.username):''}</div>`;
+function every(f){const run=()=>f().catch(e=>say(e.message));run();timer=setInterval(run,10000)}
+function proPage(){
+ if(new Date(me.until)<new Date())return page(head()+'<p>انتهى اشتراكك. أدخل كوداً جديداً.</p>'+inp('k','الكود'),btn('تجديد',async()=>{await rpc('renew',{c:val('k')});await enter()}),out(),btn('تواصل مع المطور',home,'s'));
+ let hist=false;
+ const list=async()=>{const r=await rpc('pro_list',{h:hist}),names={pending:'طلب جديد',waiting:'مقبول',done:'تمت خدمته',rejected:'مرفوض',noshow:'لم يحضر',cancelled:'ألغى'};
+  if(!$('list'))return;
+  $('list').replaceChildren(...r.map(b=>{const d=document.createElement('div');d.className='box';d.innerHTML=`<b>${b.num?b.num+'. ':''}${esc(b.name)}</b><br>${esc(b.phone)} · ${b.at}<br>${names[b.status]}`;
+   const a=(t,s,c)=>btn(t,async()=>{await rpc('act',{b:b.id,s});await list()},c);
+   if(!hist)d.append(...(b.status=='pending'?[a('قبول','waiting'),a('رفض','rejected','s')]:[a('تمت خدمته','done'),a('لم يحضر','noshow','s')]));return d}));
+  if(!r.length)$('list').textContent='لا يوجد أحد'};
+ page(head()+`<p>الاشتراك حتى ${new Date(me.until).toLocaleDateString('ar-DZ')}</p>`+inp('wk','اسم شخص حضر بدون التطبيق')+'<div id="tools"></div><div id="list"></div>',out());
+ const pause=btn(me.paused?'تشغيل الحجز':'إيقاف الحجز',async()=>{me.paused=!me.paused;await rpc('settings',{p_paused:me.paused,p_max:null,p_photo:null});proPage()},'s');
+ const max=document.createElement('input');max.type='number';max.value=me.maxday;max.setAttribute('aria-label','الحد اليومي');
+ max.onchange=async()=>{me.maxday=+max.value;try{await rpc('settings',{p_paused:null,p_max:me.maxday,p_photo:null});say('تم حفظ الحد')}catch(e){say(e.message)}};
+ $('tools').append(btn('إضافة للطابور',async()=>{if(!val('wk'))return;await rpc('book',{p:me.id,walk:val('wk')});$('wk').value='';await list()}),pause,'الحد اليومي:',max,btn('السجل / الطابور',async()=>{hist=!hist;await list()},'s'));
+ every(list)}
+function beep(n){for(let i=0;i<n;i++){const o=ac&&ac.createOscillator();if(!o)break;o.connect(ac.destination);o.start(ac.currentTime+i*.5);o.stop(ac.currentTime+i*.5+.3)}navigator.vibrate?.(Array(n).fill(300))}
+function cliPage(){page(head()+inp('q','يوزر مقدم الخدمة')+'<div id="found"></div><div id="mine"></div>',out());
+ const mine=async()=>{const r=await rpc('mine');if(!$('mine'))return;
+  $('mine').replaceChildren(...r.map(b=>{const d=document.createElement('div');d.className='box';let t={pending:'طلبك ينتظر القبول',rejected:'رُفض طلبك',done:'تمت خدمتك',noshow:'سُجلت: لم تحضر'}[b.status];
+   if(b.status=='waiting'){t=`رقمك ${b.num}، قبلك ${b.ahead}`;const k=b.ahead==0?3:b.ahead==1?1:0;if(k){t+=k==3?' · حان دورك!':' · اقترب دورك';if(seen[b.id]!==k){seen[b.id]=k;beep(k)}}}
+   d.textContent=b.pro+': '+t;if(['pending','waiting'].includes(b.status))d.append(btn('إلغاء حجزي',async()=>{await rpc('act',{b:b.id,s:'cancelled'});await mine()},'s'));return d}))};
+ $('q').after(btn('بحث',async()=>{found=await rpc('find_pro',{u:val('q')});if(!found)throw Error('لا يوجد هذا اليوزر');
+  $('found').innerHTML=`<div class="box">${pic(found.photo)} <b>${esc(found.name)}</b><br>${esc(found.service)}<br>في الانتظار: ${found.waiting}${found.open?'':'<br>الحجز متوقف'}</div>`;
+  if(found.open)$('found').append(btn('احجز عنده',async()=>{await rpc('book',{p:found.id});await mine()}))}));
+ every(mine)}
+try{db=supabase.createClient(URL_,KEY);
+ db.auth.onAuthStateChange(ev=>{if(ev=='PASSWORD_RECOVERY')setTimeout(()=>page(inp('n','كلمة سر جديدة','password'),btn('حفظ',async()=>{ok(await db.auth.updateUser({password:$('n').value}));await enter()})),500)});
+ db.auth.getSession().then(r=>r.data.session?enter():home()).catch(e=>say(e.message))}
+catch(e){home();say('أكمل الإعداد: ضع رابط ومفتاح Supabase')}
+</script></body></html>
