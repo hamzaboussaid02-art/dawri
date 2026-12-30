@@ -45,7 +45,8 @@ function account(p){page(inp('e','الإيميل','email')+inp('w','كلمة ا�
    if(free[0]!==u){$('sg').replaceChildren(...free.map(n=>btn(n,()=>{$('u').value=n},'s')));throw Error('اليوزر غير متاح، اختر من المقترحات')}p.username=u}
   if(!(await db.auth.getSession()).data.session)ok(await db.auth.signUp({email:val('e'),password:$('w').value}));
   await rpc('save_profile',{p:{...p,photo},c:code||''});await enter()}),btn('رجوع',home,'s'))}
-async function enter(){me=await rpc('me');if(!me){await db.auth.signOut();return home()}me.role=='pro'?proPage():cliPage()}
+const chg=()=>btn('تغيير كلمة السر',newPass,'s');
+async function enter(){if(recovery){recovery=false;return newPass()}me=await rpc('me');if(!me){await db.auth.signOut();return home()}me.role=='pro'?proPage():cliPage()}
 const out=()=>btn('خروج',async()=>{await db.auth.signOut();seen={};home()},'s');
 const head=()=>`<div class="box">${pic(me.photo)} <b>${esc(me.first+' '+me.last)}</b>${me.username?' @'+esc(me.username):''}</div>`;
 function every(f){const run=()=>f().catch(e=>say(e.message));run();timer=setInterval(run,10000)}
@@ -58,14 +59,14 @@ function proPage(){
    const a=(t,s,c)=>btn(t,async()=>{await rpc('act',{b:b.id,s});await list()},c);
    if(!hist)d.append(...(b.status=='pending'?[a('قبول','waiting'),a('رفض','rejected','s')]:[a('تمت خدمته','done'),a('لم يحضر','noshow','s')]));return d}));
   if(!r.length)$('list').textContent='لا يوجد أحد'};
- page(head()+`<p>الاشتراك حتى ${new Date(me.until).toLocaleDateString('ar-DZ')}</p>`+inp('wk','اسم شخص حضر بدون التطبيق')+'<div id="tools"></div><div id="list"></div>',out());
+ page(head()+`<p>الاشتراك حتى ${new Date(me.until).toLocaleDateString('ar-DZ')}</p>`+inp('wk','اسم شخص حضر بدون التطبيق')+'<div id="tools"></div><div id="list"></div>',chg(),out());
  const pause=btn(me.paused?'تشغيل الحجز':'إيقاف الحجز',async()=>{me.paused=!me.paused;await rpc('settings',{p_paused:me.paused,p_max:null,p_photo:null});proPage()},'s');
  const max=document.createElement('input');max.type='number';max.value=me.maxday;max.setAttribute('aria-label','الحد اليومي');
  max.onchange=async()=>{me.maxday=+max.value;try{await rpc('settings',{p_paused:null,p_max:me.maxday,p_photo:null});say('تم حفظ الحد')}catch(e){say(e.message)}};
  $('tools').append(btn('إضافة للطابور',async()=>{if(!val('wk'))return;await rpc('book',{p:me.id,walk:val('wk')});$('wk').value='';await list()}),pause,'الحد اليومي:',max,btn('السجل / الطابور',async()=>{hist=!hist;await list()},'s'));
  every(list)}
 function beep(n){for(let i=0;i<n;i++){const o=ac&&ac.createOscillator();if(!o)break;o.connect(ac.destination);o.start(ac.currentTime+i*.5);o.stop(ac.currentTime+i*.5+.3)}navigator.vibrate?.(Array(n).fill(300))}
-function cliPage(){page(head()+inp('q','يوزر مقدم الخدمة')+'<div id="found"></div><div id="mine"></div>',out());
+function cliPage(){page(head()+inp('q','يوزر مقدم الخدمة')+'<div id="found"></div><div id="mine"></div>',chg(),out());
  const mine=async()=>{const r=await rpc('mine');if(!$('mine'))return;
   $('mine').replaceChildren(...r.map(b=>{const d=document.createElement('div');d.className='box';let t={pending:'طلبك ينتظر القبول',rejected:'رُفض طلبك',done:'تمت خدمتك',noshow:'سُجلت: لم تحضر'}[b.status];
    if(b.status=='waiting'){t=`رقمك ${b.num}، قبلك ${b.ahead}`;const k=b.ahead==0?3:b.ahead==1?1:0;if(k){t+=k==3?' · حان دورك!':' · اقترب دورك';if(seen[b.id]!==k){seen[b.id]=k;beep(k)}}}
@@ -74,9 +75,10 @@ function cliPage(){page(head()+inp('q','يوزر مقدم الخدمة')+'<div i
   $('found').innerHTML=`<div class="box">${pic(found.photo)} <b>${esc(found.name)}</b><br>${esc(found.service)}<br>في الانتظار: ${found.waiting}${found.open?'':'<br>الحجز متوقف'}</div>`;
   if(found.open)$('found').append(btn('احجز عنده',async()=>{await rpc('book',{p:found.id});await mine()}))}));
  every(mine)}
-const recovery=location.hash.includes('type=recovery');
-function newPass(){page(inp('n','كلمة سر جديدة (8 على الأقل)','password'),btn('حفظ',async()=>{if($('n').value.length<8)throw Error('كلمة السر قصيرة');ok(await db.auth.updateUser({password:$('n').value}));await enter()}))}
+let recovery=location.hash.includes('type=recovery');
+function newPass(){page(inp('n','كلمة سر جديدة (8 على الأقل)','password'),btn('حفظ',async()=>{if($('n').value.length<8)throw Error('كلمة السر قصيرة');ok(await db.auth.updateUser({password:$('n').value}));await enter()}),btn('رجوع',enter,'s'))}
 try{db=supabase.createClient(URL_,KEY);
- db.auth.getSession().then(r=>!r.data.session?home():recovery?newPass():enter()).catch(e=>say(e.message))}
+ db.auth.onAuthStateChange(ev=>{if(ev=='PASSWORD_RECOVERY')setTimeout(()=>{recovery=false;newPass()},0)});
+ db.auth.getSession().then(r=>r.data.session?enter():home()).catch(e=>say(e.message))}
 catch(e){home();say('أكمل الإعداد: ضع رابط ومفتاح Supabase')}
 </script></body></html>
