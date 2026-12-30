@@ -32,7 +32,7 @@ function codePage(){page('<p>الرجاء إدخال الكود الذي أعط�
 function choose(){page('',btn('لدي حساب',login),btn('حساب جديد',signup),btn('رجوع',home,'s'))}
 function login(){page(inp('e','الإيميل','email')+inp('w','كلمة السر','password'),
  btn('دخول',async()=>{ok(await db.auth.signInWithPassword({email:val('e'),password:$('w').value}));await enter()}),
- btn('نسيت كلمة السر',async()=>{ok(await db.auth.resetPasswordForEmail(val('e'),{redirectTo:location.href.split('#')[0]}));say('راجع بريدك')},'s'),btn('رجوع',home,'s'))}
+ btn('نسيت كلمة السر',async()=>{if(!val('e'))throw Error('اكتب الإيميل أولاً');const m=val('e');ok(await db.auth.resetPasswordForEmail(m));otpPage(m)},'s'),btn('رجوع',home,'s'))}
 function upload(){const f=document.createElement('input');f.type='file';f.accept='image/*';f.setAttribute('aria-label','صورة الملف الشخصي');
  f.onchange=async()=>{const i=await createImageBitmap(f.files[0]),c=document.createElement('canvas'),m=Math.min(i.width,i.height);c.width=c.height=160;c.getContext('2d').drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,160,160);photo=c.toDataURL('image/jpeg',.7);say('تم اختيار الصورة')};return f}
 function signup(){photo=null;page(inp('first','الاسم')+inp('last','اللقب')+(role=='pro'?inp('service','نوع الخدمة'):inp('place','المكان'))+inp('phone','رقم الهاتف','tel')+'<p>صورة (اختيارية)</p>',upload(),
@@ -45,6 +45,8 @@ function account(p){page(inp('e','الإيميل','email')+inp('w','كلمة ا�
    if(free[0]!==u){$('sg').replaceChildren(...free.map(n=>btn(n,()=>{$('u').value=n},'s')));throw Error('اليوزر غير متاح، اختر من المقترحات')}p.username=u}
   if(!(await db.auth.getSession()).data.session)ok(await db.auth.signUp({email:val('e'),password:$('w').value}));
   await rpc('save_profile',{p:{...p,photo},c:code||''});await enter()}),btn('رجوع',home,'s'))}
+function otpPage(m){page('<p>أرسلنا رمزاً إلى بريدك (انظر أيضاً في Spam)</p>'+inp('otp','الرمز','tel'),
+ btn('تأكيد',async()=>{ok(await db.auth.verifyOtp({email:m,token:val('otp'),type:'recovery'}));newPass()}),btn('رجوع',home,'s'))}
 const chg=()=>btn('تغيير كلمة السر',newPass,'s');
 async function enter(){if(recovery){recovery=false;return newPass()}me=await rpc('me');if(!me){await db.auth.signOut();return home()}me.role=='pro'?proPage():cliPage()}
 const out=()=>btn('خروج',async()=>{await db.auth.signOut();seen={};home()},'s');
